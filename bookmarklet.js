@@ -137,6 +137,23 @@ javascript: (function () {
             });
     };
 
+    // ===== 1ページ取得(リトライ付き) =====
+    // iOS Safari では WAF の connection reset などで fetch が "Load failed" になるため再試行する
+    const fetchPageWithRetry = async function (pageNum, beforeTime) {
+        let lastErr;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                return await fetchPage(beforeTime);
+            } catch (e) {
+                lastErr = e;
+                console.warn('[retry] page ' + pageNum + ' attempt ' + attempt + ': ' + e.message);
+                setStatus('ギフト履歴を取得中...', 'ページ ' + pageNum + ' を再試行 ' + attempt + '/3 (' + e.message + ')');
+                await new Promise(r => setTimeout(r, 1000 * attempt));
+            }
+        }
+        throw lastErr;
+    };
+
     // ===== 全件取得(ページネーション) =====
     const fetchAll = async function () {
         const all = [];
@@ -151,7 +168,7 @@ javascript: (function () {
 
             let page;
             try {
-                page = await fetchPage(beforeTime);
+                page = await fetchPageWithRetry(pageNum, beforeTime);
             } catch (e) {
                 console.error('[fetchPage] error', e);
                 throw new Error('ページ ' + pageNum + ' で失敗: ' + e.message);
@@ -184,6 +201,8 @@ javascript: (function () {
                 break;
             }
             beforeTime = minTs;
+            // WAF の連続リクエスト reset を避けるためページ間にウェイト
+            await new Promise(r => setTimeout(r, 400));
         }
 
         return all;
