@@ -71,12 +71,21 @@ javascript: (function () {
         console.log('[Status]', main, detail || '');
     };
     const closeOverlay = function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); };
-    const errorOverlay = function (text) {
+    const errorOverlay = function (err, prefix) {
         spinner.style.display = 'none';
         msg.textContent = '❌ エラー';
-        sub.textContent = text;
+        let detail = (err && err.message) ? err.message : String(err);
+        if (prefix) detail = prefix + detail;
+        if (err && err.stack) detail += '\n' + String(err.stack).split('\n').slice(1, 4).join('\n');
+        sub.textContent = detail;
         sub.style.color = '#ff6b6b';
-        setTimeout(closeOverlay, 5000);
+        sub.style.whiteSpace = 'pre-wrap';
+        sub.style.textAlign = 'left';
+        const hint = document.createElement('div');
+        hint.style.cssText = 'font-size:12px;color:#888;margin-top:16px;';
+        hint.textContent = 'タップで閉じる';
+        card.appendChild(hint);
+        overlay.addEventListener('click', closeOverlay);
     };
 
     const randomDeviceID = function () {
@@ -151,6 +160,7 @@ javascript: (function () {
                 await new Promise(r => setTimeout(r, 1000 * attempt));
             }
         }
+        lastErr.message += ' (3回リトライして失敗)';
         throw lastErr;
     };
 
@@ -329,7 +339,7 @@ javascript: (function () {
         try {
             all = await fetchAll();
         } catch (e) {
-            errorOverlay('取得失敗: ' + e.message);
+            errorOverlay(e, '取得失敗: ');
             return;
         }
         const fetchElapsed = ((Date.now() - t0) / 1000).toFixed(1);
@@ -347,7 +357,7 @@ javascript: (function () {
             closeOverlay();
             alert('完了\n\n取得時間: ' + fetchElapsed + '秒 / ' + all.length + '件\n\nファイル: ' + r.filename + '\n贈り主: ' + r.senderCount + '名\nギフト種: ' + r.giftCount + '種\n総ポイント: ' + r.totalPt);
         } catch (e) {
-            errorOverlay('Excel 生成失敗: ' + e.message);
+            errorOverlay(e, 'Excel 生成失敗: ');
         }
     })();
 })();
